@@ -7,11 +7,6 @@ from pathlib import Path
 from io import StringIO
 from threat_intel import check_ip_reputation
 
-
-# --------------------------------------------------
-# INCIDENT DATABASE
-# --------------------------------------------------
-
 DB_PATH = Path("data/incidents.db")
 
 def initialize_incident_db():
@@ -35,7 +30,6 @@ def initialize_incident_db():
                 action_time TEXT DEFAULT CURRENT_TIMESTAMP
             )
         """)
-    # Add analyst column to existing incident history
     with sqlite3.connect(DB_PATH) as connection:
         columns = [
             row[1]
@@ -51,20 +45,11 @@ def initialize_incident_db():
             """)
 initialize_incident_db()
 
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
-
 st.set_page_config(
     page_title="SOC Sentinel",
     page_icon="🛡️",
     layout="wide"
 )
-
-
-# --------------------------------------------------
-# CUSTOM DASHBOARD STYLING
-# --------------------------------------------------
 
 st.markdown("""
 <style>
@@ -88,10 +73,6 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
-
-# --------------------------------------------------
-# LOAD ALERT DATA
-# --------------------------------------------------
 
 st.title("🛡️ SOC SENTINEL")
 st.caption("Security Operations Center | Threat Monitoring & Investigation")
@@ -129,10 +110,6 @@ df["datetime"] = pd.to_datetime(
     df["timestamp"], errors="coerce"
 )
 
-# --------------------------------------------------
-# SIDEBAR FILTERS
-# --------------------------------------------------
-
 st.sidebar.title("🔎 Security Filters")
 
 severity_options = ["Critical", "High", "Medium", "Low"]
@@ -151,10 +128,6 @@ search_rule = st.sidebar.text_input(
     "Search Detection"
 )
 
-# --------------------------------------------------
-# FILTER ALERTS
-# --------------------------------------------------
-
 filtered = df[
     df["severity"].isin(selected_severity)
 ].copy()
@@ -172,10 +145,6 @@ if search_rule:
             search_rule, case=False, na=False
         )
     ]
-
-# --------------------------------------------------
-# SECURITY OVERVIEW
-# --------------------------------------------------
 
 st.divider()
 st.subheader("📊 Security Overview")
@@ -198,10 +167,6 @@ c1.metric("Total Alerts", total_alerts)
 c2.metric("Critical Alerts", int(critical_alerts))
 c3.metric("High Alerts", int(high_alerts))
 c4.metric("Unique Source IPs", unique_ips)
-
-# --------------------------------------------------
-# ANALYTICS
-# --------------------------------------------------
 
 st.divider()
 st.subheader("📈 Threat Analytics")
@@ -251,9 +216,6 @@ with right:
     else:
         st.info("No valid timestamps available.")
 
-# --------------------------------------------------
-# SOURCE IP MONITORING
-# --------------------------------------------------
 
 st.divider()
 st.subheader("🌐 Source IP Monitoring")
@@ -271,20 +233,13 @@ st.dataframe(
     hide_index=True
 )
 
-# --------------------------------------------------
-# SECURITY OPERATIONS ANALYTICS
-# --------------------------------------------------
-
 st.divider()
 st.header("🖥️ Security Operations Analytics")
-
-# Load security datasets
 
 auth_df = pd.read_csv("data/auth_logs.csv")
 network_df = pd.read_csv("data/network_logs.csv")
 web_df = pd.read_csv("data/web_logs.csv")
 
-# Dataset overview
 
 st.subheader("📡 Security Data Overview")
 
@@ -305,9 +260,6 @@ web_col.metric(
     len(web_df)
 )
 
-# --------------------------------------------------
-# AUTHENTICATION MONITORING
-# --------------------------------------------------
 
 st.divider()
 st.subheader("🔐 Authentication Monitoring")
@@ -377,9 +329,6 @@ with right_auth:
         width="stretch",
         hide_index=True
     )
-# --------------------------------------------------
-# NETWORK TRAFFIC ANALYTICS
-# --------------------------------------------------
 
 st.divider()
 st.subheader("🌐 Network Traffic Analytics")
@@ -398,7 +347,6 @@ network_df["destination_port"] = pd.to_numeric(
     errors="coerce"
 )
 
-# Network metrics
 
 net_col1, net_col2, net_col3 = st.columns(3)
 
@@ -457,14 +405,9 @@ st.dataframe(
     hide_index=True
 )
 
-# --------------------------------------------------
-# PORT SCAN DETECTION
-# --------------------------------------------------
-
 st.divider()
 st.subheader("🚨 Port Scan Detection")
 
-# Count distinct destination ports contacted by each source IP
 port_scan_summary = (
     network_df.groupby("source_ip")
     .agg(
@@ -475,7 +418,6 @@ port_scan_summary = (
     .sort_values("Unique_Ports", ascending=False)
 )
 
-# Configurable threshold for this training dataset
 port_scan_threshold = 5
 
 port_scan_summary["Detection Status"] = port_scan_summary[
@@ -524,10 +466,6 @@ if not possible_scans.empty:
     )
 else:
     st.success("No possible port scans detected.")
-
-# --------------------------------------------------
-# WEB ATTACK MONITORING
-# --------------------------------------------------
 
 st.divider()
 st.subheader("🕸️ Web Attack Monitoring")
@@ -631,17 +569,11 @@ if not suspicious_web.empty:
 else:
     st.info("No suspicious web events to display.")
 
-
-# --------------------------------------------------
-# DYNAMIC MITRE ATT&CK MAPPING
-# --------------------------------------------------
-
 st.divider()
 st.subheader("🎯 MITRE ATT&CK Detection Mapping")
 
 mitre_data = []
 
-# Map detected web activity
 mitre_reference = {
     "Possible SQL Injection": {
         "Technique ID": "T1190",
@@ -667,7 +599,6 @@ for attack_type in suspicious_web["Attack Type"].unique():
             **mitre_reference[attack_type]
         })
 
-# Map possible port scanning activity
 for _, scan in possible_scans.iterrows():
     mitre_data.append({
         "Detection": f"Possible Port Scan - {scan['source_ip']}",
@@ -704,12 +635,6 @@ if mitre_data:
 
 else:
     st.success("No mapped suspicious activity detected.")
-
-
-
-# --------------------------------------------------
-# INCIDENT MANAGEMENT
-# --------------------------------------------------
 
 st.divider()
 st.header("📋 Incident Management")
@@ -864,9 +789,6 @@ else:
             st.rerun()
 
 
-
-# INCIDENT ACTIVITY HISTORY
-
 st.markdown("### 📜 Incident Activity History")
 
 history_df = load_incident_history(incident_key)
@@ -879,10 +801,6 @@ if not history_df.empty:
     )
 else:
     st.info("No incident history available yet.")
-
-# --------------------------------------------------
-# ALERT TABLE
-# --------------------------------------------------
 
 st.divider()
 st.subheader("🚨 Security Alerts")
@@ -910,10 +828,6 @@ st.dataframe(
     hide_index=True
 )
 
-# --------------------------------------------------
-# INVESTIGATION DETAILS
-# --------------------------------------------------
-
 st.divider()
 st.subheader("🔍 Alert Investigation")
 
@@ -940,9 +854,6 @@ for index, alert in filtered.iterrows():
         for evidence in alert["evidence"]:
             st.code(str(evidence))
 
-# ==========================================
-# THREAT INTELLIGENCE - IP REPUTATION CHECK
-# ==========================================
 
 st.divider()
 
@@ -998,11 +909,6 @@ if st.button("🔍 Check IP Reputation"):
 
             st.json(result)
 
-
-# --------------------------------------------------
-# REPORT EXPORT
-# --------------------------------------------------
-
 st.divider()
 st.subheader("📥 Export Security Reports")
 
@@ -1032,10 +938,6 @@ with col2:
         file_name="soc_sentinel_report.json",
         mime="application/json"
     )
-
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
 
 st.divider()
 

@@ -90,7 +90,7 @@ def detect_port_scan(network_rows, threshold=10, window_seconds=60):
     return alerts
 
 def detect_suspicious_powershell(web_rows):
-    # The sample schema uses an "event_type" and "command" field for endpoint-like events.
+    
     markers = ("-enc", "encodedcommand", "downloadstring", "invoke-webrequest", " iwr ")
     alerts = []
     for row in web_rows:
@@ -109,7 +109,7 @@ def run_detections(logs):
     results += detect_web_attacks(logs["web"])
     results += detect_port_scan(logs["network"])
     results += detect_suspicious_powershell(logs["web"])
-    # Deduplicate identical rule/source/timestamp combinations.
+    
     seen, unique = set(), []
     for item in results:
         key = (item["rule"], item["source"], item["timestamp"])
