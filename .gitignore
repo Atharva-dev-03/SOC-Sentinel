@@ -1,6 +1,16 @@
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .streamlit/
-.streamlit/secrets.toml
-.streamlit/secrets.toml
+.env
+.env.*
+!.env.example
+
+# ERP integration data contains business and security-event information.
+data/erp_security_events.json
+data/.erp_security_events.*.tmp
+data/.erp_connector.lock
+
+reports/erp_alerts.json
+
+reports/.erp_alerts.*.tmp

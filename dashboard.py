@@ -77,23 +77,53 @@ st.markdown("""
 st.title("🛡️ SOC SENTINEL")
 st.caption("Security Operations Center | Threat Monitoring & Investigation")
 
-path = Path("reports/alerts.json")
+# Load alerts from the original SOC Sentinel engine and the ERP connector.
+alert_sources = [
+    ("Sample", Path("reports/alerts.json")),
+    ("Samruddhi ERP", Path("reports/erp_alerts.json")),
+]
 
-if not path.exists():
-    st.error("Alert report not found. Run python main.py first.")
-    st.stop()
+alerts = []
 
-try:
-    alerts = json.loads(path.read_text(encoding="utf-8"))
-except (json.JSONDecodeError, OSError) as error:
-    st.error(f"Unable to load alert report: {error}")
-    st.stop()
+for origin, report_path in alert_sources:
+    if not report_path.exists():
+        continue
 
-if not alerts:
-    st.success("No alerts detected in the current sample.")
-    st.stop()
+    try:
+        report_data = json.loads(
+            report_path.read_text(encoding="utf-8")
+        )
+    except (json.JSONDecodeError, OSError) as error:
+        st.error(f"Unable to load {origin} alert report: {error}")
+        st.stop()
+
+    if not isinstance(report_data, list):
+        st.error(f"Invalid alert report format: {report_path}")
+        st.stop()
+
+    for alert in report_data:
+        if not isinstance(alert, dict):
+            st.error(f"Invalid alert record in {report_path}")
+            st.stop()
+
+        alert_copy = dict(alert)
+        alert_copy["origin"] = origin
+        alerts.append(alert_copy)
+
+required_columns = [
+    "rule", "severity", "source",
+    "timestamp", "description", "evidence"
+]
 
 df = pd.DataFrame(alerts)
+
+for column in required_columns:
+    if column not in df.columns:
+        df[column] = pd.Series(dtype="object")
+
+if "origin" not in df.columns:
+    df["origin"] = pd.Series(dtype="object")
+
 
 required_columns = [
     "rule", "severity", "source",
@@ -720,6 +750,7 @@ else:
         "Select an alert to investigate",
         filtered.index.tolist(),
         format_func=lambda idx: (
+            f"{filtered.loc[idx, 'origin']} | "
             f"{filtered.loc[idx, 'severity']} | "
             f"{filtered.loc[idx, 'rule']} | "
             f"{filtered.loc[idx, 'source']}"
@@ -729,6 +760,7 @@ else:
     selected_alert = filtered.loc[selected_incident]
 
     incident_key = (
+        f"{selected_alert['origin']}|"
         f"{selected_alert['source']}|"
         f"{selected_alert['rule']}|"
         f"{selected_alert['timestamp']}"
@@ -743,6 +775,7 @@ else:
 
     st.markdown("**Incident Details**")
 
+    st.write("Origin:", selected_alert["origin"])
     st.write("Detection:", selected_alert["rule"])
     st.write("Severity:", selected_alert["severity"])
     st.write("Source IP:", selected_alert["source"])
@@ -789,18 +822,19 @@ else:
             st.rerun()
 
 
-st.markdown("### 📜 Incident Activity History")
+if not filtered.empty:
+    st.markdown("### 📜 Incident Activity History")
 
-history_df = load_incident_history(incident_key)
+    history_df = load_incident_history(incident_key)
 
-if not history_df.empty:
-    st.dataframe(
-        history_df,
-        width="stretch",
-        hide_index=True
-    )
-else:
-    st.info("No incident history available yet.")
+    if not history_df.empty:
+        st.dataframe(
+            history_df,
+            width="stretch",
+            hide_index=True
+        )
+    else:
+        st.info("No incident history available yet.")
 
 st.divider()
 st.subheader("🚨 Security Alerts")
@@ -810,11 +844,12 @@ st.caption(
 )
 
 display_df = filtered[
-    ["severity", "rule", "source",
+    ["origin", "severity", "rule", "source",
      "timestamp", "description"]
 ].copy()
 
 display_df.columns = [
+    "Origin",
     "Severity",
     "Detection",
     "Source IP",
